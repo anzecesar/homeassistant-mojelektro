@@ -87,8 +87,9 @@ async def _async_fetch(
     Covers first_day up to, but not including, last_day.
 
     Stops at the first failed chunk after data was received, so no hole is
-    left in the middle; the rest is fetched on the next run. A failing chunk
-    before any data (e.g. older than Moj Elektro keeps) is skipped.
+    left in the middle; the rest is fetched on the next run. A chunk Moj
+    Elektro refuses as invalid (HTTP 400, e.g. more than 2 years back) before
+    any data is skipped; any other failure before data is raised.
     """
     readings: dict[str, list[dict]] = {}
     received = False
@@ -105,6 +106,8 @@ async def _async_fetch(
                     "Stopped statistics import at %s, will retry: %s", start, err
                 )
                 break
+            if err.status != 400:
+                raise
             _LOGGER.debug("No readings for %s to %s: %s", start, end, err)
             blocks = []
         for block in blocks:
@@ -122,8 +125,11 @@ async def _async_fetch(
 
 async def async_import_statistics(
     hass: HomeAssistant, api: MojElektroApi, meter_id: str
-) -> None:
-    """Add any new hourly consumption and return-to-grid statistics."""
+) -> dict[str, datetime | None]:
+    """Add any new hourly consumption and return-to-grid statistics.
+
+    Returns, per series, the end of the newest hour now in the statistics.
+    """
     now = dt_util.utcnow()
     today = dt_util.as_local(now).date()
 
@@ -141,6 +147,7 @@ async def async_import_statistics(
 
     readings = await _async_fetch(api, first_day, today)
 
+    imported_until: dict[str, datetime | None] = {}
     for key, reading_type, label in SERIES:
         stat_id = statistic_id(meter_id, key)
         last_start, total = last[key]
@@ -150,6 +157,8 @@ async def async_import_statistics(
             now,
             timedelta(days=STATISTICS_GAP_GRACE_DAYS),
         )
+        newest = rows[-1][0] if rows else last_start
+        imported_until[key] = newest + timedelta(hours=1) if newest else None
         if not rows:
             _LOGGER.debug("No new hours for %s", stat_id)
             continue
@@ -169,3 +178,4 @@ async def async_import_statistics(
         async_add_external_statistics(
             hass, _metadata(stat_id, f"Moj Elektro {meter_id} {label}"), statistics
         )
+    return imported_until

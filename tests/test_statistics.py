@@ -10,6 +10,7 @@ from homeassistant.components.recorder.statistics import (
     statistics_during_period,
 )
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -23,9 +24,20 @@ from custom_components.mojelektro.const import (
     READING_TYPE_15MIN_IMPORT,
     STATISTICS_BACKFILL_DAYS,
 )
-from custom_components.mojelektro.energy_statistics import statistic_id
+from custom_components.mojelektro.energy_statistics import _async_fetch, statistic_id
+from custom_components.mojelektro.moj_elektro_api import (
+    MojElektroApi,
+    MojElektroApiError,
+)
 
-from .conftest import METER_ID, NOW, TODAY, FakeMojElektro, local_midnight_utc
+from .conftest import (
+    METER_ID,
+    NOW,
+    TODAY,
+    TOKEN,
+    FakeMojElektro,
+    local_midnight_utc,
+)
 
 CONSUMPTION = statistic_id(METER_ID, "consumption")
 RETURN = statistic_id(METER_ID, "return")
@@ -243,3 +255,27 @@ async def test_recent_gap_waits_then_old_gap_is_skipped(
         ),
     )
     assert local_midnight_utc(gap) not in {start(row) for row in rows}
+
+
+async def test_fetch_skips_ranges_too_far_back(
+    hass: HomeAssistant, fake_api: FakeMojElektro, freezer
+) -> None:
+    # Moj Elektro refuses ranges reaching more than 2 years back (HTTP 400)
+    freezer.move_to(NOW)
+    api = MojElektroApi(TOKEN, METER_ID, None, async_get_clientsession(hass))
+    readings = await _async_fetch(api, TODAY - timedelta(days=740), TODAY)
+    assert len(readings[READING_TYPE_15MIN_IMPORT]) > 0
+    assert any(
+        url.query["startTime"] < str(TODAY - timedelta(days=730))
+        for url in fake_api.requests
+    )
+
+
+async def test_fetch_raises_other_errors(
+    hass: HomeAssistant, fake_api: FakeMojElektro, freezer
+) -> None:
+    freezer.move_to(NOW)
+    fake_api.status = 500
+    api = MojElektroApi(TOKEN, METER_ID, None, async_get_clientsession(hass))
+    with pytest.raises(MojElektroApiError):
+        await _async_fetch(api, TODAY - timedelta(days=60), TODAY)

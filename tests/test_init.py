@@ -36,8 +36,8 @@ async def test_setup_creates_sensors(
     assert hass.states.get("sensor.moj_elektro_casovni_blok_1").attributes[
         "unit_of_measurement"
     ] == "kW"
-    # 19 energy sensors and 5 contracted power blocks
-    assert len(hass.states.async_all("sensor")) == 24
+    # 19 energy sensors, 5 contracted power blocks and 6 diagnostic sensors
+    assert len(hass.states.async_all("sensor")) == 30
 
 
 async def test_unique_ids_match_earlier_versions(

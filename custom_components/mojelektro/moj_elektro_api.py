@@ -48,6 +48,11 @@ def _parse_time(timestamp: str) -> datetime:
 class MojElektroApiError(Exception):
     """The Moj Elektro API could not be reached or returned an error."""
 
+    def __init__(self, message: str, status: int | None = None) -> None:
+        super().__init__(message)
+        # HTTP status, when Moj Elektro answered with an error
+        self.status = status
+
 
 class MojElektroAuthError(MojElektroApiError):
     """The Moj Elektro API rejected the token."""
@@ -70,6 +75,18 @@ class MojElektroApi:
         # Requests are spaced out, also between the sensors and statistics
         self._throttle_lock = asyncio.Lock()
         self._next_request_at = 0.0
+        # Status, shown by the diagnostic sensors and diagnostics
+        self.request_count = 0
+        self.last_success_at: datetime | None = None
+        self.last_error: str | None = None
+        self.last_error_at: datetime | None = None
+        # End of the newest 15-minute reading Moj Elektro has delivered
+        self.newest_reading: datetime | None = None
+
+    @property
+    def data_validated(self) -> bool:
+        """Whether today's data checked out and is kept for the day."""
+        return self.cacheOK and self.cache_date == _now().date()
 
     async def _throttle(self):
         """Wait until the next request stays within the API's rate limit."""
@@ -88,9 +105,20 @@ class MojElektroApi:
         Raises MojElektroAuthError when the token is rejected and
         MojElektroApiError for any other failure.
         """
+        try:
+            body = await self._request_json(url)
+        except MojElektroApiError as err:
+            self.last_error = str(err)
+            self.last_error_at = datetime.now(TIME_ZONE)
+            raise
+        self.last_success_at = datetime.now(TIME_ZONE)
+        return body
+
+    async def _request_json(self, url):
         headers = {"accept": "application/json", "X-API-TOKEN": self.token}
         for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
             await self._throttle()
+            self.request_count += 1
             try:
                 async with self.session.get(
                     url, headers=headers, timeout=REQUEST_TIMEOUT
@@ -100,11 +128,13 @@ class MojElektroApi:
                         _LOGGER.debug("Rate limited, retrying in %s s", retry_in)
                     elif response.status in (401, 403):
                         raise MojElektroAuthError(
-                            f"Moj Elektro rejected the token (HTTP {response.status})"
+                            f"Moj Elektro rejected the token (HTTP {response.status})",
+                            response.status,
                         )
                     elif response.status != 200:
                         raise MojElektroApiError(
-                            f"Moj Elektro returned HTTP {response.status}"
+                            f"Moj Elektro returned HTTP {response.status}",
+                            response.status,
                         )
                     else:
                         return await response.json()
@@ -133,7 +163,10 @@ class MojElektroApi:
         data = await self._get_json(self.define_request(rType))
         _LOGGER.debug(data)
         blocks = data.get("intervalBlocks") if isinstance(data, dict) else None
-        return blocks if isinstance(blocks, list) else []
+        blocks = blocks if isinstance(blocks, list) else []
+        if rType == "15min":
+            self._note_newest_reading(blocks)
+        return blocks
 
     async def get_15min_readings(self, start: date, end: date):
         """Return 15-minute A+ and A- interval blocks between two dates."""
@@ -145,7 +178,22 @@ class MojElektroApi:
         )
         data = await self._get_json(url)
         blocks = data.get("intervalBlocks") if isinstance(data, dict) else None
-        return blocks if isinstance(blocks, list) else []
+        blocks = blocks if isinstance(blocks, list) else []
+        self._note_newest_reading(blocks)
+        return blocks
+
+    def _note_newest_reading(self, blocks):
+        """Remember the end of the newest 15-minute A+ reading seen."""
+        for block in blocks:
+            if block.get("readingType") != READING_TYPE_15MIN_IMPORT:
+                continue
+            for reading in block.get("intervalReadings") or []:
+                try:
+                    end = _parse_time(reading["timestamp"])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if self.newest_reading is None or end > self.newest_reading:
+                    self.newest_reading = end
 
     async def getData(self):
         """Return the values for all sensors."""

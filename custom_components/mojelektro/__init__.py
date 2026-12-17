@@ -58,11 +58,15 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             return
         async with lock:
             try:
-                await async_import_statistics(hass, api, meter_id)
-            except MojElektroAuthError:
+                imported_until = await async_import_statistics(hass, api, meter_id)
+            except MojElektroAuthError as err:
+                coordinator.statistics_failed(err)
                 entry.async_start_reauth(hass)
             except MojElektroApiError as err:
+                coordinator.statistics_failed(err)
                 _LOGGER.warning("Statistics import failed, will retry: %s", err)
+            else:
+                coordinator.statistics_imported(imported_until)
 
     entry.async_on_unload(
         async_track_time_interval(

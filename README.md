@@ -53,6 +53,16 @@ In **Settings > Dashboards > Energy > Electricity grid**, pick:
 
 Use these instead of the `daily_*` or `monthly_*` sensors, which only change once a day when Moj Elektro's data arrives.
 
+## Status and troubleshooting
+
+The Moj Elektro device (**Settings > Devices & services > Moj Elektro**) has diagnostic sensors showing:
+- **Last update** and **data status**: whether today's data has arrived and checked out (`validated`), or the integration is still waiting for Moj Elektro (`waiting_for_data`)
+- **Newest reading**: the end of the newest 15-minute reading Moj Elektro has delivered
+- **Last statistics import** and **statistics imported until**: how far the Energy dashboard data reaches
+- **Last error**: the latest error talking to Moj Elektro, with its time
+
+For a full snapshot, use **Download diagnostics** in the integration's menu. The token and meter ID are removed from it.
+
 ## Expired token
 
 If Moj Elektro rejects the token, Home Assistant shows a **Reauthenticate** prompt for the integration. Create a new token on mojelektro.si and enter it there. To change the token or decimal places at any time, use **Reconfigure** in the integration's menu.
