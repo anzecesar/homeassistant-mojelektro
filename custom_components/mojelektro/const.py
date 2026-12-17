@@ -4,6 +4,22 @@ CONF_TOKEN = "token"  # Adjusted from TOKEN to CONF_TOKEN
 CONF_METER_ID = "meter_id"  # Adjusted from METER_ID to CONF_METER_ID
 CONF_DECIMAL = "decimal"
 
+# 15-minute active energy reading types (kWh per interval)
+READING_TYPE_15MIN_IMPORT = "32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.3.72.0"  # A+
+READING_TYPE_15MIN_EXPORT = "32.0.2.4.19.2.12.0.0.0.0.0.0.0.0.3.72.0"  # A-
+# Daily meter register, A+ single tariff (kWh)
+READING_TYPE_DAILY_IMPORT = "32.0.4.1.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
+
+# How often the sensors are refreshed and the statistics import runs
+SENSOR_UPDATE_MINUTES = 15
+STATISTICS_UPDATE_HOURS = 1
+# How far back the first statistics import reaches
+STATISTICS_BACKFILL_DAYS = 60
+# Days fetched per API request while importing statistics
+STATISTICS_CHUNK_DAYS = 7
+# A missing hour older than this is skipped instead of waited for
+STATISTICS_GAP_GRACE_DAYS = 3
+
 SETUP_TAG_BLOCKS_ARRAY = '[{"oznaka": "blok_1", "sensor": "daily_input_blok_1"}, {"oznaka": "blok_2", "sensor": "daily_input_blok_2"}, {"oznaka": "blok_3", "sensor": "daily_input_blok_3"}, {"oznaka": "blok_4", "sensor": "daily_input_blok_4"}, {"oznaka": "blok_5", "sensor": "daily_input_blok_5"}]'
 SETUP_TAG_15_ARRAY = '[{"oznaka": "A+", "sensor": "15min_input"}, {"oznaka": "A-", "sensor": "15min_output"}]'
 SETUP_TAG_ARRAY = '[{"oznaka": "A+_T0", "sensor": "daily_input"}, {"oznaka": "A+_T1", "sensor": "daily_input_peak"}, {"oznaka": "A+_T2", "sensor": "daily_input_offpeak"}, {"oznaka": "A-_T0", "sensor": "daily_output"}, {"oznaka": "A-_T1", "sensor": "daily_output_peak"}, {"oznaka": "A-_T2", "sensor": "daily_output_offpeak"}]'

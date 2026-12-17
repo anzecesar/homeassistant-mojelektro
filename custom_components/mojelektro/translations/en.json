@@ -7,20 +7,39 @@
         "data": {
           "token": "Token",
           "meter_id": "Meter ID (EIMM)",
-		  "decimal": "Decimal places for sensors."
+          "decimal": "Decimal places for sensors."
         },
-		"data_description": {
+        "data_description": {
+          "decimal": "Leave empty for default (4) or enter decimal places for energy sensors (0-10)."
+        }
+      },
+      "reauth_confirm": {
+        "title": "New Moj Elektro token",
+        "description": "Moj Elektro rejected the token for meter {meter_id}. Create a new token on mojelektro.si under Moj profil (choose unlimited expiration) and enter it here.",
+        "data": {
+          "token": "Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Moj Elektro",
+        "data": {
+          "token": "Token",
+          "decimal": "Decimal places for sensors."
+        },
+        "data_description": {
           "decimal": "Leave empty for default (4) or enter decimal places for energy sensors (0-10)."
         }
       }
     },
     "error": {
-      "cannot_connect": "Failed to connect to the service, please check your credentials.",
-      "invalid_auth": "Invalid authentication, please try again.",
+      "cannot_connect": "Failed to connect to Moj Elektro. Try again later.",
+      "invalid_auth": "Moj Elektro rejected the token. Check the token and meter ID.",
       "unknown": "An unknown error occurred."
     },
     "abort": {
-      "already_configured": "This device is already configured."
+      "already_configured": "This meter is already configured.",
+      "reauth_successful": "The token was updated.",
+      "reconfigure_successful": "The configuration was updated."
     }
   }
 }

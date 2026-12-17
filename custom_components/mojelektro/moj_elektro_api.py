@@ -1,16 +1,35 @@
 from datetime import datetime, timedelta, date
 import json
-import aiohttp
 import logging
-from dateutil import parser
 
-from .const import SETUP_TAG_15_ARRAY, SETUP_TAG_ARRAY, READING_TYPE_ARRAY, SETUP_TAG_BLOCKS_ARRAY
+import aiohttp
+
+from .const import (
+    SETUP_TAG_15_ARRAY,
+    SETUP_TAG_ARRAY,
+    READING_TYPE_ARRAY,
+    SETUP_TAG_BLOCKS_ARRAY,
+    READING_TYPE_15MIN_IMPORT,
+    READING_TYPE_15MIN_EXPORT,
+    READING_TYPE_DAILY_IMPORT,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
+API_BASE = "https://api.informatika.si/mojelektro/v1"
+REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=60)
+
+
+class MojElektroApiError(Exception):
+    """The Moj Elektro API could not be reached or returned an error."""
+
+
+class MojElektroAuthError(MojElektroApiError):
+    """The Moj Elektro API rejected the token."""
+
+
 class MojElektroApi:
     """Class to interact with the MojElektro API."""
-
 
     def __init__(self, token, meter_id, decimal, session):
         self.token = token
@@ -21,115 +40,108 @@ class MojElektroApi:
         self.cache_date = None
         self.cacheOK = False
         self.last_data = None
-        self.first_load = None
+        self._casovni_blok = {}
+        self._casovni_blok_date = None
 
+    async def _get_json(self, url):
+        """GET a URL and return the decoded JSON body.
 
-    async def validate_token(self):
-        """Validate the token by using the getMeterReadings method."""
-        try:
-            validate = await self.getData()
-            return validate is not None
-        except Exception as e:
-            _LOGGER.error(f"Error during token validation: {e}")
-            return False
-
-
-    async def getMeterReadings(self, rType=None):
-        """Primary API calls."""
-
-        url = self.define_request(rType)
+        Raises MojElektroAuthError when the token is rejected and
+        MojElektroApiError for any other failure.
+        """
         headers = {"accept": "application/json", "X-API-TOKEN": self.token}
         try:
-            async with self.session.get(url, headers=headers) as response:
-                if response.status == 200:
-                    data = await response.json()
-                    _LOGGER.debug(data)
-                    return data.get('intervalBlocks') if 'intervalBlocks' in data else None
-                else:
-                    _LOGGER.error(f"HTTP error {response.status} when getting meter readings.")
-                    return None
-        except aiohttp.ClientError as e:
-            _LOGGER.error(f"Error making API call: {e}")
-            return None
+            async with self.session.get(
+                url, headers=headers, timeout=REQUEST_TIMEOUT
+            ) as response:
+                if response.status in (401, 403):
+                    raise MojElektroAuthError(
+                        f"Moj Elektro rejected the token (HTTP {response.status})"
+                    )
+                if response.status != 200:
+                    raise MojElektroApiError(
+                        f"Moj Elektro returned HTTP {response.status}"
+                    )
+                return await response.json()
+        except (aiohttp.ClientError, TimeoutError) as err:
+            raise MojElektroApiError(f"Error calling Moj Elektro: {err!r}") from err
 
+    async def validate_token(self):
+        """Check that the token and meter ID work. Raises on failure."""
+        await self.getMeterReadings("15min")
+
+    async def getMeterReadings(self, rType=None):
+        """Primary API calls. Returns the list of interval blocks."""
+        data = await self._get_json(self.define_request(rType))
+        _LOGGER.debug(data)
+        blocks = data.get("intervalBlocks") if isinstance(data, dict) else None
+        return blocks if isinstance(blocks, list) else []
+
+    async def get_15min_readings(self, start: date, end: date):
+        """Return 15-minute A+ and A- interval blocks between two dates."""
+        url = (
+            f"{API_BASE}/meter-readings?usagePoint={self.meter_id}"
+            f"&startTime={start.isoformat()}&endTime={end.isoformat()}"
+            f"&option=ReadingType%3D{READING_TYPE_15MIN_IMPORT}"
+            f"&option=ReadingType%3D{READING_TYPE_15MIN_EXPORT}"
+        )
+        data = await self._get_json(url)
+        blocks = data.get("intervalBlocks") if isinstance(data, dict) else None
+        return blocks if isinstance(blocks, list) else []
 
     async def getData(self):
-        """Get or update cache."""
+        """Return the values for all sensors."""
+        cache = await self.getCache()
 
-        # Update only at quaterly hour or on empty last_data
-        current_minute = datetime.now().minute
-        if self.last_data is None or current_minute in [0, 15, 30, 45]:
+        sensor_return = {}
+        sensor_return.update(
+            self.sensors_output(cache.get("15"), json.loads(SETUP_TAG_15_ARRAY))
+        )
+        sensor_return.update(
+            self.sensors_output(cache.get("meter"), json.loads(SETUP_TAG_ARRAY))
+        )
+        sensor_return.update(
+            self.consumption_by_block(
+                cache.get("15") or [], json.loads(SETUP_TAG_BLOCKS_ARRAY)
+            )
+        )
+        sensor_return.update(await self.get_casovni_blok())
 
-            #Update Cache
-            cache = await self.getCache()
-
-            sensor_return = {}
-
-            if cache is None:
-                _LOGGER.debug("Data not recieved! Returning empty data.")
-
-            else:
-                #validate
-                self.validateData(cache)
-
-                #organize sensors
-                sensor_return.update(self.sensors_output(cache.get('15'), json.loads(SETUP_TAG_15_ARRAY)))
-                sensor_return.update(self.sensors_output(cache.get('meter'), json.loads(SETUP_TAG_ARRAY)))
-                
-                #calc consumption by blocks
-                sensor_return.update(self.consumption_by_block(cache.get('15'), json.loads(SETUP_TAG_BLOCKS_ARRAY)))
-                
-                # Fetch časovni blok values
-                casovni_blok = await self.get_casovni_blok()
-                sensor_return.update(casovni_blok)
-
-
-            self.last_data = sensor_return
-            return sensor_return
-        else:
-            _LOGGER.debug("Not time to update, returning last good data.")
-            return self.last_data
-
+        self.last_data = sensor_return
+        return sensor_return
 
     async def getCache(self):
-        """Update cache from API if nessesary"""
-        if self.cache is None or self.cache_date != datetime.today().date():
-            _LOGGER.debug("Cache has no pre-stored data. Refreshing from API...")
+        """Refresh the cached readings from the API unless today's are valid."""
+        if self.cache is not None and self.cache_date == datetime.today().date():
+            _LOGGER.debug("Cache has today's validated data. Will use self.cache.")
+            return self.cache
 
-            # Connect to API asynchronously
-            meter_readings_15min = await self.getMeterReadings('15min')
-            meter_readings_daily = await self.getMeterReadings()
+        _LOGGER.debug("Refreshing readings from API...")
+        meter_readings_15min = await self.getMeterReadings("15min")
+        meter_readings_daily = await self.getMeterReadings()
 
+        cache = {"15": meter_readings_15min}
+        if not meter_readings_15min:
+            _LOGGER.debug(
+                "15 min intervals are empty. Possible Mojelektro fault. "
+                "Will continue with empty list."
+            )
 
-            if meter_readings_15min is None or meter_readings_daily is None:
-                _LOGGER.error("No data received! Check user settings.")
-                return None
-
-
-            self.cache = {}
-            # Ensure the results are lists or have a length before attempting to access them
-            if (isinstance(meter_readings_15min, list) and meter_readings_15min):
-                self.cache.update({"15": meter_readings_15min })
-            else:
-                #return empty list
-                self.cache.update({"15": [] })
-                _LOGGER.debug("15 min intervals are empty. Possible Mojelektro fault. Will continue with empty list.")
-
-            if (isinstance(meter_readings_daily, list) and len(meter_readings_daily) >= 3 and all('intervalReadings' in reading for reading in meter_readings_daily[:3])):
-                self.cache.update({"meter": meter_readings_daily })
-            else:
-                _LOGGER.debug("Key 'intervalReadings' not found in one of the meterReadings entries.")
-
+        if len(meter_readings_daily) >= 3 and all(
+            "intervalReadings" in reading for reading in meter_readings_daily[:3]
+        ):
+            cache["meter"] = meter_readings_daily
         else:
-            _LOGGER.debug("Cache has stored data. Will use self.cache.")
-        return self.cache
+            _LOGGER.debug("Daily meter readings are missing or incomplete.")
 
+        self.cache = cache
+        self.validateData(cache)
+        return cache
 
     def get15MinOffset(self):
         """Get 15min index."""
         now = datetime.now()
-        return int((now.hour * 60 + now.minute)/15)
-
+        return int((now.hour * 60 + now.minute) / 15)
 
     def find_tag(self, tag_to_find, data_list, search):
         """Hulahop."""
@@ -155,179 +167,208 @@ class MojElektroApi:
                 return item.get(return_key)
         return None
 
-
-
-    def define_request(self, rType = None):
+    def define_request(self, rType=None):
         """Define url and request parameters."""
-        params = ''
-        if rType == '15min':
+        params = ""
+        if rType == "15min":
             data = json.loads(SETUP_TAG_15_ARRAY)
         else:
             data = json.loads(SETUP_TAG_ARRAY)
         for block in data:
-            #construct setup
+            # construct setup
             tag = block.get("oznaka")
 
-            #get readingTypes
+            # get readingTypes
             readingType = self.find_tag(tag, json.loads(READING_TYPE_ARRAY), 2)
-            if readingType != None:
-                #construct Url params:
+            if readingType is not None:
+                # construct Url params:
                 params = params + "&option=ReadingType%3D" + readingType
 
         current_date = datetime.now()
         self.date_to = current_date.strftime("%Y-%m-%d")
-        if rType == '15min':
+        if rType == "15min":
             self.date_from = (current_date - timedelta(days=1)).strftime("%Y-%m-%d")
-            url = f'https://api.informatika.si/mojelektro/v1/meter-readings?usagePoint={self.meter_id}&startTime={self.date_from}&endTime={self.date_to}{params}'
+        elif current_date.day == 1:
+            self.date_from = (
+                (current_date.replace(day=1) - timedelta(days=1))
+                .replace(day=1)
+                .strftime("%Y-%m-%d")
+            )
         else:
-            if current_date.day == 1:
-                self.date_from = (current_date.replace(day=1) - timedelta(days=1)).replace(day=1).strftime("%Y-%m-%d")
-            else:
-                self.date_from = current_date.replace(day=1).strftime("%Y-%m-%d")
-            url = f'https://api.informatika.si/mojelektro/v1/meter-readings?usagePoint={self.meter_id}&startTime={self.date_from}&endTime={self.date_to}{params}'
-        return url
-
+            self.date_from = current_date.replace(day=1).strftime("%Y-%m-%d")
+        return (
+            f"{API_BASE}/meter-readings?usagePoint={self.meter_id}"
+            f"&startTime={self.date_from}&endTime={self.date_to}{params}"
+        )
 
     def sensors_output(self, data, setup):
         """Organize sensors and calculate values."""
         sensor_output = {}
 
+        # No data: leave the sensors unknown rather than reporting a fake 0
         if not data:
-            #return 0 instead od unavailable
-            for item in json.loads(SETUP_TAG_15_ARRAY):
-                sensor_output[item["sensor"]] = "0.0"
+            return sensor_output
 
-        else:
-            for block in data:
-                reading_type = block.get("readingType", "")
+        for block in data:
+            reading_type = block.get("readingType", "")
+            readings = block.get("intervalReadings") or []
 
-                #find tag for readingType
-                tag = self.find_tag(reading_type, json.loads(READING_TYPE_ARRAY),1)
-                sensor = self.find_tag(tag, setup,3)
+            # find tag for readingType
+            tag = self.find_tag(reading_type, json.loads(READING_TYPE_ARRAY), 1)
+            sensor = self.find_tag(tag, setup, 3)
+            if sensor is None:
+                continue
 
-                if sensor.split("_")[0] == "15min":
-
-                    value = block.get("intervalReadings")[self.get15MinOffset()]['value']
+            if sensor.split("_")[0] == "15min":
+                offset = self.get15MinOffset()
+                if offset < len(readings):
+                    value = readings[offset]["value"]
                     sensor_output[sensor] = str(round(float(value), self.decimal))
 
-                else:
-                    blockLen = len(block.get("intervalReadings", []))
+            elif len(readings) >= 2:
+                # calculate monthly energy
+                valuemonth = float(readings[-1]["value"]) - float(readings[0]["value"])
 
-                    #calculate monthly energy
-                    valuemonth = float(block.get("intervalReadings")[blockLen-1]['value']) - float(block.get("intervalReadings")[0]['value'])
+                # calculate daily energy
+                value = float(readings[-1]["value"]) - float(readings[-2]["value"])
 
-                    #calculate daily energy
-                    value = float(block.get("intervalReadings")[blockLen-1]['value']) - float(block.get("intervalReadings")[blockLen-2]['value'])
+                sensor_output[sensor] = str(round(value, self.decimal))
+                sensorMontly = sensor.replace("daily", "monthly")
+                sensor_output[sensorMontly] = str(round(valuemonth, self.decimal))
 
-                    sensor_output[sensor] = str(round(value, self.decimal))
-                    sensorMontly = sensor.replace("daily", "monthly")    
-                    sensor_output[sensorMontly] = str(round(valuemonth, self.decimal))
-                    
         return sensor_output
 
-
     def validateData(self, data):
-        """Validate data from Mojelektro."""
+        """Validate data from Mojelektro.
 
-        cache = data
-
-
-        if not cache.get("15") or not cache.get("meter"):
-            self.cacheOK = False
-        else:
-            #Check data against itself. This is nessesary as Mojelektro can parse wrong data.
-            cur_date = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
-            match_date = datetime.strptime(cache.get("15")[0]['intervalReadings'][0]['timestamp'], "%Y-%m-%dT%H:%M:%S%z").strftime("%Y-%m-%d")
-
-            #Ugly way get 15min
-            index = self.find_tag("32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.0.3.72.0", cache.get("15"), 4)
-            sum_15min_part = sum(float(item['value']) for item in cache.get("15")[index]['intervalReadings'][10:96])
-            sum_15min = round(sum(float(item['value']) for item in cache.get("15")[index]['intervalReadings'][0:96]), self.decimal)
-
-
-            #Ugly way get daily
-            index = self.find_tag("32.0.4.1.1.2.12.0.0.0.0.0.0.0.0.3.72.0", cache.get("meter"), 4)
-            blockLen = len(cache.get("meter")[index]['intervalReadings'])
-
-
-            sum_et = round(float(cache.get("meter")[index]['intervalReadings'][blockLen-1]['value']) - float(cache.get("meter")[index]['intervalReadings'][blockLen-2]['value']), self.decimal)
-
-
-            if sum_15min == sum_et and sum_15min_part > 0 and cur_date == match_date:
-                self.cacheOK = True
-                _LOGGER.debug("15min and daily meter data seems correct: %s (15min) vs daily %s (daily). Dates also match.", sum_15min, sum_et)
-            elif cur_date != match_date:
-                self.cacheOK = False
-                _LOGGER.debug("Dates do not match: %s and %s. Possible Mojelektro fault.", cur_date, match_date)
-            else:
-                self.cacheOK = False
-                _LOGGER.debug("15min and daily meter data does not match: %s (15min) vs %s (daily). Or dates %s and %s. Possible Mojelektro fault.", sum_15min, sum_et, cur_date, match_date)
+        Mojelektro can serve inconsistent data, so yesterday's 15-minute
+        intervals are checked against the daily meter register. Only when they
+        agree is the cache kept for the rest of the day.
+        """
+        self.cacheOK = False
+        try:
+            self.cacheOK = self._check_data(data)
+        except (KeyError, IndexError, TypeError, ValueError) as err:
+            _LOGGER.debug("Could not validate Mojelektro data: %r", err)
 
         if self.cacheOK:
             self.cache_date = datetime.today().date()
-            _LOGGER.debug("cache_date updated to today. Data seems correct. Updating sensors...")
+            _LOGGER.debug(
+                "cache_date updated to today. Data seems correct. Updating sensors..."
+            )
 
+    def _check_data(self, cache):
+        if not cache.get("15") or not cache.get("meter"):
+            return False
+
+        cur_date = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+
+        index = self.find_tag(READING_TYPE_15MIN_IMPORT, cache["15"], 4)
+        if index < 0:
+            _LOGGER.debug("15-minute A+ readings not found.")
+            return False
+        readings_15 = cache["15"][index]["intervalReadings"]
+        match_date = datetime.strptime(
+            readings_15[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z"
+        ).strftime("%Y-%m-%d")
+        sum_15min_part = sum(float(item["value"]) for item in readings_15[10:96])
+        sum_15min = round(
+            sum(float(item["value"]) for item in readings_15[0:96]), self.decimal
+        )
+
+        index = self.find_tag(READING_TYPE_DAILY_IMPORT, cache["meter"], 4)
+        if index < 0:
+            _LOGGER.debug("Daily A+ readings not found.")
+            return False
+        readings_daily = cache["meter"][index]["intervalReadings"]
+        sum_et = round(
+            float(readings_daily[-1]["value"]) - float(readings_daily[-2]["value"]),
+            self.decimal,
+        )
+
+        if cur_date != match_date:
+            _LOGGER.debug(
+                "Dates do not match: %s and %s. Possible Mojelektro fault.",
+                cur_date,
+                match_date,
+            )
+            return False
+        if sum_15min != sum_et or sum_15min_part <= 0:
+            _LOGGER.debug(
+                "15min and daily meter data does not match: %s (15min) vs %s "
+                "(daily). Possible Mojelektro fault.",
+                sum_15min,
+                sum_et,
+            )
+            return False
+        _LOGGER.debug(
+            "15min and daily meter data seems correct: %s (15min) vs daily %s "
+            "(daily). Dates also match.",
+            sum_15min,
+            sum_et,
+        )
+        return True
 
     async def get_casovni_blok(self):
-        """Get the 'casovni blok' values where 'veljavnost' is true and 'vrsta' is 'OMTO'."""
-        url = f'https://api.informatika.si/mojelektro/v1/merilno-mesto/{self.meter_id}'
-        headers = {"accept": "application/json", "X-API-TOKEN": self.token}
+        """Get the contracted power per time block, refreshed once a day.
+
+        Uses the 'dogovorjene moči' entry that is valid today, from the
+        metering point whose 'vrsta' is 'OMTO'.
+        """
+        today = datetime.today().date()
+        if self._casovni_blok_date == today:
+            return self._casovni_blok
 
         try:
-            response = await self._fetch_data(url, headers)
-            if response:
-                gsrn_omto = self._extract_gsrn_omto(response.get('merilneTocke', []))
-                if gsrn_omto:
-                    gsrn_data = await self._fetch_gsrn_data(gsrn_omto, headers)
-                    if gsrn_data:
-                        return self._extract_casovni_bloki(gsrn_data.get('dogovorjeneMoci', []))
-                    else:
-                        _LOGGER.error("Failed to fetch GSRN data.")
-                else:
-                    _LOGGER.error("No 'gsrn' found with 'vrsta' as 'OMTO'.")
-            else:
-                _LOGGER.error("Failed to fetch initial data.")
-        except aiohttp.ClientError as e:
-            _LOGGER.error(f"Error making API call: {e}")
+            response = await self._get_json(
+                f"{API_BASE}/merilno-mesto/{self.meter_id}"
+            )
+            gsrn_omto = self._extract_gsrn_omto(response.get("merilneTocke", []))
+            if not gsrn_omto:
+                _LOGGER.warning("No 'gsrn' found with 'vrsta' as 'OMTO'.")
+                return self._casovni_blok
+            gsrn_data = await self._get_json(f"{API_BASE}/merilna-tocka/{gsrn_omto}")
+        except MojElektroAuthError:
+            raise
+        except MojElektroApiError as err:
+            _LOGGER.warning("Could not update contracted power blocks: %s", err)
+            return self._casovni_blok
 
-        return {}
-
-    async def _fetch_data(self, url, headers):
-        """Fetch data from the given URL."""
-        async with self.session.get(url, headers=headers) as response:
-            if response.status == 200:
-                return await response.json()
-            _LOGGER.error(f"HTTP error {response.status} when getting data from {url}.")
-            return None
+        self._casovni_blok = self._extract_casovni_bloki(
+            gsrn_data.get("dogovorjeneMoci", [])
+        )
+        self._casovni_blok_date = today
+        return self._casovni_blok
 
     def _extract_gsrn_omto(self, merilna_mesta):
         """Extract GSRN value where 'vrsta' is 'OMTO'."""
         for mesto in merilna_mesta:
-            if mesto.get('vrsta') == 'OMTO':
-                return mesto.get('gsrn')
+            if mesto.get("vrsta") == "OMTO":
+                return mesto.get("gsrn")
         return None
-
-    async def _fetch_gsrn_data(self, gsrn_omto, headers):
-        """Fetch GSRN data."""
-        url_gsrn = f'https://api.informatika.si/mojelektro/v1/merilna-tocka/{gsrn_omto}'
-        return await self._fetch_data(url_gsrn, headers)
 
     def _extract_casovni_bloki(self, dogovorjene_moci):
         """Extract 'casovni bloki' from 'dogovorjene moci'."""
         current_date = datetime.now()
-        
+
         for moca in dogovorjene_moci:
             # Parse and convert the datetimes to naive datetimes
-            datum_od = datetime.strptime(moca.get('datumOd'), "%Y-%m-%dT%H:%M:%S%z").replace(tzinfo=None)
-            datum_do = datetime.strptime(moca.get('datumDo'), "%Y-%m-%dT%H:%M:%S%z").replace(tzinfo=None)
-            
-            # Check if the current date is within the validity period and veljavnost is true
-            if moca.get('veljavnost') and datum_od <= current_date <= datum_do:
-                return {f'casovni_blok_{i}': moca.get(f'casovniBlok{i}', 'N/A') for i in range(1, 6)}
+            datum_od = datetime.strptime(
+                moca.get("datumOd"), "%Y-%m-%dT%H:%M:%S%z"
+            ).replace(tzinfo=None)
+            datum_do = datetime.strptime(
+                moca.get("datumDo"), "%Y-%m-%dT%H:%M:%S%z"
+            ).replace(tzinfo=None)
+
+            # Check the current date is within the validity period
+            if moca.get("veljavnost") and datum_od <= current_date <= datum_do:
+                return {
+                    f"casovni_blok_{i}": moca.get(f"casovniBlok{i}", "N/A")
+                    for i in range(1, 6)
+                }
 
         return {}
-        
-        
+
     # Calculate consumption by block
     def consumption_by_block(self, data, blocks):
         # Initialize variables to store summed values
@@ -419,7 +460,6 @@ class MojElektroApi:
         
         # Check if the date matches any public holiday
         if (date.month, date.day) in public_holidays:
-            print("hollyday")
             return True
 
         return False
@@ -428,7 +468,7 @@ class MojElektroApi:
     def calculate_tariff(self, timestamp):
 
         
-        date = parser.parse(timestamp) - timedelta(minutes=15)
+        date = datetime.fromisoformat(timestamp) - timedelta(minutes=15)
 
         
         month = date.month

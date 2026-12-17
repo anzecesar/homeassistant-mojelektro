@@ -43,6 +43,20 @@ In Home Assistant
 > [!NOTE]
 > _As for version 0.2.0 there is no need for `configuration.yaml` file edit!_
 
+## Energy dashboard
+
+The integration imports Moj Elektro's 15-minute readings into Home Assistant's long-term statistics every hour, with each hour placed at the time the energy was actually used. The first import fills in the last 60 days, and days missed while Home Assistant was off or the token was invalid are filled in later.
+
+In **Settings > Dashboards > Energy > Electricity grid**, pick:
+- **Grid consumption:** `Moj Elektro <meter ID> consumption` (`mojelektro:<meter_id>_energy_consumption`)
+- **Return to grid:** `Moj Elektro <meter ID> return to grid` (`mojelektro:<meter_id>_energy_return`)
+
+Use these instead of the `daily_*` or `monthly_*` sensors, which only change once a day when Moj Elektro's data arrives.
+
+## Expired token
+
+If Moj Elektro rejects the token, Home Assistant shows a **Reauthenticate** prompt for the integration. Create a new token on mojelektro.si and enter it there. To change the token or decimal places at any time, use **Reconfigure** in the integration's menu.
+
 ## Network Tariff Blocks
 If you are also searching for current tariff blocks (omrežnina), you can find integration here:
 
