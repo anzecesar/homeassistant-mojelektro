@@ -41,5 +41,34 @@
       "reauth_successful": "The token was updated.",
       "reconfigure_successful": "The configuration was updated."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Cost tracking",
+        "description": "Choose your electricity plan to add the cost of your consumption to the Energy dashboard. The network charge, contributions, excise duty and VAT are added for you. Supplier prices are from the AGEN-RS comparator (list from {updated}) and shown without VAT.",
+        "data": {
+          "plan": "Price plan",
+          "two_tariff": "Billed by high and low tariff (VT/MT)"
+        },
+        "data_description": {
+          "plan": "Changing the plan recalculates the costs of the last 60 days.",
+          "two_tariff": "Turn off if your bill uses a single tariff (ET)."
+        }
+      },
+      "manual": {
+        "title": "Your prices",
+        "description": "Enter the supplier's prices from your bill or price list, without VAT. The network charge, contributions, excise duty and VAT are added for you.",
+        "data": {
+          "price_vt": "High tariff (VT), €/kWh",
+          "price_mt": "Low tariff (MT), €/kWh",
+          "price_et": "Single tariff (ET), €/kWh",
+          "monthly_fee": "Monthly fee, €"
+        }
+      }
+    },
+    "abort": {
+      "prices_unavailable": "The price list can't be read. Try again later."
+    }
   }
 }

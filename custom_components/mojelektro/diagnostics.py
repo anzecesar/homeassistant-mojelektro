@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Any
 
@@ -12,9 +13,11 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util, slugify
 
-from .const import CONF_METER_ID, CONF_TOKEN
+from .const import CONF_METER_ID, CONF_PLAN, CONF_TOKEN, PLAN_NONE
 from .coordinator import MojElektroCoordinator
-from .energy_statistics import SERIES, statistic_id
+from .energy_statistics import COST, SERIES, statistic_id
+from .price_source import async_get_price_list
+from .prices import PriceListError
 
 REDACTED = "**REDACTED**"
 
@@ -58,7 +61,8 @@ async def async_get_config_entry_diagnostics(
     meter_id = entry.data[CONF_METER_ID]
 
     statistics = {}
-    for key, _, _ in SERIES:
+    keys = [key for key, _, _ in SERIES] + [COST]
+    for key in keys:
         stat_id = statistic_id(meter_id, key)
         last = await get_instance(hass).async_add_executor_job(
             get_last_statistics, hass, 1, stat_id, True, {"sum"}
@@ -70,8 +74,32 @@ async def async_get_config_entry_diagnostics(
             "newest_hour": (
                 dt_util.utc_from_timestamp(rows[0]["start"]) if rows else None
             ),
-            "sum_kwh": rows[0].get("sum") if rows else None,
+            ("sum_eur" if key == COST else "sum_kwh"): (
+                rows[0].get("sum") if rows else None
+            ),
         }
+
+    today = dt_util.now().date()
+    costs = coordinator.costs
+    cost_data: dict[str, Any] = {
+        "plan": entry.options.get(CONF_PLAN, PLAN_NONE),
+        "contracted_power_today": api.contracted_power_on(today),
+    }
+    try:
+        price_list, price_source = await async_get_price_list(hass)
+    except (OSError, PriceListError) as err:
+        cost_data["price_list_error"] = err
+    else:
+        cost_data.update(
+            price_list_updated=price_list.updated, price_list_source=price_source
+        )
+    if costs is not None:
+        cost_data.update(
+            label=costs.label,
+            two_tariff=costs.two_tariff,
+            supplier_today=asdict(costs.supplier_on(today)),
+            regulated_today=asdict(costs.price_list.regulated_on(today)),
+        )
 
     data = {
         "entry": async_redact_data(dict(entry.data), {CONF_TOKEN, CONF_METER_ID}),
@@ -92,6 +120,7 @@ async def async_get_config_entry_diagnostics(
             "15min": _summarize_blocks((api.cache or {}).get("15")),
             "daily": _summarize_blocks((api.cache or {}).get("meter")),
         },
+        "costs": cost_data,
         "statistics": {
             "last_import": coordinator.last_statistics_import,
             "error": coordinator.statistics_error,

@@ -176,7 +176,8 @@ DIAGNOSTIC_SENSORS = (
         device_class=SensorDeviceClass.TIMESTAMP,
         value_fn=lambda c: c.statistics_imported_until.get("consumption"),
         attributes_fn=lambda c: {
-            "return_to_grid": c.statistics_imported_until.get("return")
+            "return_to_grid": c.statistics_imported_until.get("return"),
+            "cost": c.statistics_imported_until.get("cost"),
         },
     ),
     MojElektroDiagnosticDescription(

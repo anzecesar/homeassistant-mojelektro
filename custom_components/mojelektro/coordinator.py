@@ -14,6 +14,7 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN, SENSOR_UPDATE_MINUTES
 from .moj_elektro_api import MojElektroApi, MojElektroApiError, MojElektroAuthError
+from .prices import CostSettings
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -37,6 +38,9 @@ class MojElektroCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.last_statistics_import: datetime | None = None
         self.statistics_imported_until: dict[str, datetime | None] = {}
         self.statistics_error: str | None = None
+        # Cost tracking: the options it was set up with, and the prices
+        self.cost_options: dict[str, Any] = {}
+        self.costs: CostSettings | None = None
 
     def statistics_imported(
         self, imported_until: dict[str, datetime | None]

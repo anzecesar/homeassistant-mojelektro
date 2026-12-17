@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "source": "test prices, round numbers",
+  "updated": "2026-12-15",
+  "note": "Prices in EUR without VAT.",
+  "regulated": [
+    {
+      "valid_from": "2026-01-01",
+      "vat": 0.22,
+      "network_energy": [0.02, 0.019, 0.017, 0.018, 0.013],
+      "network_power": [0.9, 1.1, 0.3, 0.02, 0.002],
+      "ove_spte": [0.25, 0.5, 0.0, 0.0, 0.0],
+      "efficiency": 0.0008,
+      "market_operator": 0.0002,
+      "excise": 0.0015
+    },
+    {
+      "valid_from": "2026-12-10",
+      "vat": 0.22,
+      "network_energy": [0.03, 0.025, 0.02, 0.018, 0.013],
+      "network_power": [1.0, 1.2, 0.3, 0.02, 0.002],
+      "ove_spte": [0.25, 0.5, 0.0, 0.0, 0.0],
+      "efficiency": 0.0008,
+      "market_operator": 0.0002,
+      "excise": 0.0015
+    }
+  ],
+  "plans": [
+    {
+      "id": "test-two-rate",
+      "supplier": "Test Energija d.o.o.",
+      "name": "Two-rate plan",
+      "last_seen": "2026-12-15",
+      "prices": [
+        {"valid_from": "2025-01-01", "offer_id": 1, "et": 0.12, "vt": 0.13, "mt": 0.09, "surcharge": 0.001, "monthly_fee": 2.0},
+        {"valid_from": "2026-12-01", "offer_id": 2, "et": 0.11, "vt": 0.12, "mt": 0.08, "surcharge": 0.0, "monthly_fee": 3.1}
+      ]
+    },
+    {
+      "id": "test-flat",
+      "supplier": "Druga Energija d.d.",
+      "name": "Flat plan",
+      "last_seen": "2026-12-15",
+      "prices": [
+        {"valid_from": "2025-03-01", "offer_id": 3, "et": 0.1, "vt": 0.1, "mt": 0.1, "surcharge": 0.0, "monthly_fee": 0.0}
+      ]
+    },
+    {
+      "id": "test-gone",
+      "supplier": "Stara Energija d.o.o.",
+      "name": "Withdrawn plan",
+      "last_seen": "2025-06-01",
+      "prices": [
+        {"valid_from": "2025-01-01", "offer_id": 4, "et": 0.2, "vt": 0.2, "mt": 0.2, "surcharge": 0.0, "monthly_fee": 1.0}
+      ]
+    }
+  ]
+}

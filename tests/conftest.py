@@ -36,6 +36,7 @@ from custom_components.mojelektro.const import (
     CONF_METER_ID,
     CONF_TOKEN,
     DOMAIN,
+    PRICES_URL,
     READING_TYPE_15MIN_EXPORT,
     READING_TYPE_15MIN_IMPORT,
 )
@@ -297,6 +298,31 @@ def fake_api(aioclient_mock: AiohttpClientMocker) -> FakeMojElektro:
         side_effect=api.handle,
     )
     return api
+
+
+class FakePriceList:
+    """The price list on GitHub: missing unless a test sets one."""
+
+    def __init__(self) -> None:
+        self.data: dict | None = None
+        self.requests = 0
+
+    async def handle(self, method: str, url: URL, data) -> AiohttpClientMockResponse:
+        self.requests += 1
+        if self.data is None:
+            return AiohttpClientMockResponse(method, url, status=404)
+        return AiohttpClientMockResponse(method, url, text=json.dumps(self.data))
+
+
+@pytest.fixture(autouse=True)
+def remote_prices(aioclient_mock: AiohttpClientMocker) -> Iterator[FakePriceList]:
+    """Use tests/fixtures/prices.json as the bundled price list, and fake GitHub."""
+    remote = FakePriceList()
+    aioclient_mock.get(PRICES_URL, side_effect=remote.handle)
+    with patch(
+        "custom_components.mojelektro.price_source.BUNDLED", FIXTURES / "prices.json"
+    ):
+        yield remote
 
 
 @pytest.fixture

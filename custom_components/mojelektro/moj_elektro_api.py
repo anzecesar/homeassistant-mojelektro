@@ -15,6 +15,7 @@ from .const import (
     READING_TYPE_15MIN_EXPORT,
     READING_TYPE_DAILY_IMPORT,
 )
+from .tariffs import time_block
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -72,6 +73,7 @@ class MojElektroApi:
         self.last_data = None
         self._casovni_blok = {}
         self._casovni_blok_date = None
+        self._dogovorjene_moci: list[dict] = []
         # Requests are spaced out, also between the sensors and statistics
         self._throttle_lock = asyncio.Lock()
         self._next_request_at = 0.0
@@ -465,9 +467,8 @@ class MojElektroApi:
             _LOGGER.warning("Could not update contracted power blocks: %s", err)
             return self._casovni_blok
 
-        self._casovni_blok = self._extract_casovni_bloki(
-            gsrn_data.get("dogovorjeneMoci", [])
-        )
+        self._dogovorjene_moci = gsrn_data.get("dogovorjeneMoci", []) or []
+        self._casovni_blok = self._extract_casovni_bloki(self._dogovorjene_moci)
         self._casovni_blok_date = today
         return self._casovni_blok
 
@@ -478,16 +479,39 @@ class MojElektroApi:
                 return mesto.get("gsrn")
         return None
 
+    def contracted_power_on(self, day: date) -> list[float]:
+        """Contracted power (kW) in blocks 1 to 5 on a day; 0 if unknown.
+
+        Uses the entries fetched by get_casovni_blok.
+        """
+        entry = self._power_entry(self._dogovorjene_moci, day) or {}
+        powers = []
+        for i in range(1, 6):
+            try:
+                powers.append(float(entry.get(f"casovniBlok{i}", 0)))
+            except (TypeError, ValueError):
+                powers.append(0.0)
+        return powers
+
     def _extract_casovni_bloki(self, dogovorjene_moci):
-        """Extract 'casovni bloki' from 'dogovorjene moci'.
+        """Extract today's 'casovni bloki' from 'dogovorjene moci'."""
+        current = self._power_entry(dogovorjene_moci, _now().date())
+        if current is None:
+            return {}
+        return {
+            f"casovni_blok_{i}": current.get(f"casovniBlok{i}", "N/A")
+            for i in range(1, 6)
+        }
+
+    @staticmethod
+    def _power_entry(dogovorjene_moci, day):
+        """The 'dogovorjene moci' entry that applies on a day.
 
         Moj Elektro lists several entries per period, some no longer valid,
         and ends a year's entries at 00:00 UTC of its last day (e.g.
         2026-12-31T00:00:00Z), so days are compared rather than moments. When
-        more than one valid entry covers today, the latest entered one wins.
+        more than one valid entry covers the day, the latest entered one wins.
         """
-        today = _now().date()
-
         current = None
         for moca in dogovorjene_moci:
             if not moca.get("veljavnost"):
@@ -497,19 +521,13 @@ class MojElektroApi:
                 datum_do = _parse_time(moca["datumDo"]).date()
             except (KeyError, TypeError, ValueError):
                 continue
-            if not datum_od <= today <= datum_do:
+            if not datum_od <= day <= datum_do:
                 continue
             if current is None or str(moca.get("datumVnosa", "")) >= str(
                 current.get("datumVnosa", "")
             ):
                 current = moca
-
-        if current is None:
-            return {}
-        return {
-            f"casovni_blok_{i}": current.get(f"casovniBlok{i}", "N/A")
-            for i in range(1, 6)
-        }
+        return current
 
     # Calculate consumption by block
     def consumption_by_block(self, data, blocks):
@@ -546,99 +564,6 @@ class MojElektroApi:
 
         return result
         
-    def calculate_easter(self, year):
-        """Calculate Easter Sunday for a given year."""
-        a = year % 19
-        b = year // 100
-        c = year % 100
-        d = b // 4
-        e = b % 4
-        f = (b + 8) // 25
-        g = (b - f + 1) // 3
-        h = (19 * a + b - d - g + 15) % 30
-        i = c // 4
-        k = c % 4
-        l = (32 + 2 * e + 2 * i - h - k) % 7
-        m = (a + 11 * h + 22 * l) // 451
-        month = (h + l - 7 * m + 114) // 31
-        day = ((h + l - 7 * m + 114) % 31) + 1
-        return date(year, month, day)
-
-    def get_easter_saturday_monday(self, year):
-        """Calculate Easter Saturday and Easter Monday for a given year."""
-        easter_sunday = self.calculate_easter(year)
-        easter_saturday = easter_sunday - timedelta(days=1)
-        easter_monday = easter_sunday + timedelta(days=1)
-        return easter_saturday, easter_monday
-
-    def is_weekend_or_holiday(self, date):
-        """Check if the date is a weekend or a public holiday in Slovenia."""
-        # Check if it's Saturday or Sunday (weekend)
-        if date.weekday() in [5, 6]:
-            return True
-        
-        # List of fixed public holidays in Slovenia
-        public_holidays = [
-            (1, 1),    # New Year's Day
-            (1, 2),    # New Year's Day
-            (2, 8),    # Preseren Day
-            (4, 27),   # Resistance Day
-            (5, 1),    # Labour Day
-            (5, 2),    # Labour Day
-            (6, 25),   # Statehood Day
-            (8, 15),   # Assumption Day
-            (10, 31),  # National Reformation Day
-            (11, 1),   # All Saints' Day
-            (12, 25),  # Christmas
-            (12, 26),  # Independence and Unity Day
-        ]
-        
-        # Calculate Easter Saturday and Easter Monday for the year of the given date
-        easter_saturday, easter_monday = self.get_easter_saturday_monday(date.year)
-        
-        # Add Easter Saturday and Easter Monday to the list of public holidays
-        public_holidays.append((easter_saturday.month, easter_saturday.day))
-        public_holidays.append((easter_monday.month, easter_monday.day))
-        
-        # Check if the date matches any public holiday
-        if (date.month, date.day) in public_holidays:
-            return True
-
-        return False
-
-
     def calculate_tariff(self, timestamp):
-
-        
-        date = datetime.fromisoformat(timestamp) - timedelta(minutes=15)
-
-        
-        month = date.month
-        hour = date.hour
-        is_high_season = month in [11, 12, 1, 2]
-        weekend_or_holiday = self.is_weekend_or_holiday(date)
-
-        # Define tariff rates in a more structured form
-        # (hour_range, high_season_rate, low_season_rate)
-        tariffs = [
-            ((0, 5), (3, 4), (5, 4)),  # Early morning
-            ((6, 6), (2, 3), (4, 3)),  # 6 AM
-            ((7, 13), (1, 2), (3, 2)),  # Morning to early afternoon
-            ((14, 15), (2, 3), (4, 3)),  # Early afternoon
-            ((16, 19), (1, 2), (3, 2)),  # Late afternoon to early evening
-            ((20, 21), (2, 3), (4, 3)),  # Evening
-            ((22, 23), (3, 4), (5, 4)),  # Late evening
-        ]
-
-        for time_range, high_season_tariff, low_season_tariff in tariffs:
-            start, end = time_range
-            if start <= hour <= end:
-                if is_high_season and not weekend_or_holiday:
-                    return high_season_tariff[0]
-                elif not is_high_season and weekend_or_holiday:
-                    return low_season_tariff[0]
-                else:
-                    return high_season_tariff[1] if is_high_season else low_season_tariff[1]
-        
-        # Default tariff if none of the conditions above are met
-        return 0
+        """The network time block of the interval ending at timestamp."""
+        return time_block(datetime.fromisoformat(timestamp) - timedelta(minutes=15))

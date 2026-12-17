@@ -1,0 +1,310 @@
+{
+ "offers": [
+  {
+   "offer_id": 3505,
+   "name": "Redni cenik elektrike za dom (100% vodna energija)",
+   "valid_from": "Dec 1, 2026 12:00:00 AM",
+   "supplier": "GEN-I, d.o.o.",
+   "method": "ENOTARIFNO",
+   "fixed_price": false,
+   "total": 624.78,
+   "items": {
+    "PRISPEVEK_OVE_SPTE": {
+     "amount": 43.43,
+     "vat": 22.0
+    },
+    "PRISPEVEK_ENRG_UC": {
+     "amount": 2.56,
+     "vat": 22.0
+    },
+    "OMREZNINA": {
+     "amount": 191.27,
+     "vat": 22.0
+    },
+    "MOCNOSTNI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PAVSAL": {
+     "amount": 23.88,
+     "vat": 22.0
+    },
+    "ENERGIJSKI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "DRUGI_DODATEK": {
+     "amount": 9.84,
+     "vat": 22.0
+    },
+    "PRISPEVEK_DEL_OP_TRG": {
+     "amount": 0.42,
+     "vat": 22.0
+    },
+    "ZNESEK_EE": {
+     "amount": 348.48,
+     "vat": 22.0
+    },
+    "TROSARINA": {
+     "amount": 4.9,
+     "vat": 22.0
+    }
+   }
+  },
+  {
+   "offer_id": 3505,
+   "name": "Redni cenik elektrike za dom (100% vodna energija)",
+   "valid_from": "Dec 1, 2026 12:00:00 AM",
+   "supplier": "GEN-I, d.o.o.",
+   "method": "DVOTARIFNO",
+   "fixed_price": false,
+   "total": 624.78,
+   "items": {
+    "PRISPEVEK_OVE_SPTE": {
+     "amount": 43.43,
+     "vat": 22.0
+    },
+    "PRISPEVEK_ENRG_UC": {
+     "amount": 2.56,
+     "vat": 22.0
+    },
+    "OMREZNINA": {
+     "amount": 191.27,
+     "vat": 22.0
+    },
+    "MOCNOSTNI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PAVSAL": {
+     "amount": 23.88,
+     "vat": 22.0
+    },
+    "ENERGIJSKI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "DRUGI_DODATEK": {
+     "amount": 9.84,
+     "vat": 22.0
+    },
+    "PRISPEVEK_DEL_OP_TRG": {
+     "amount": 0.42,
+     "vat": 22.0
+    },
+    "ZNESEK_EE": {
+     "amount": 348.48,
+     "vat": 22.0
+    },
+    "TROSARINA": {
+     "amount": 4.9,
+     "vat": 22.0
+    }
+   }
+  },
+  {
+   "offer_id": 717,
+   "name": "Cenik za dobavo električne energije za gospodinjske odjemalce Osnovna oskrba",
+   "valid_from": "Mar 1, 2025 12:00:00 AM",
+   "supplier": "Energija plus d.o.o.",
+   "method": "ENOTARIFNO",
+   "fixed_price": false,
+   "total": 630.56,
+   "items": {
+    "PRISPEVEK_OVE_SPTE": {
+     "amount": 43.43,
+     "vat": 22.0
+    },
+    "PRISPEVEK_ENRG_UC": {
+     "amount": 2.56,
+     "vat": 22.0
+    },
+    "OMREZNINA": {
+     "amount": 191.27,
+     "vat": 22.0
+    },
+    "MOCNOSTNI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PAVSAL": {
+     "amount": 23.88,
+     "vat": 22.0
+    },
+    "ENERGIJSKI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "DRUGI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PRISPEVEK_DEL_OP_TRG": {
+     "amount": 0.42,
+     "vat": 22.0
+    },
+    "ZNESEK_EE": {
+     "amount": 364.1,
+     "vat": 22.0
+    },
+    "TROSARINA": {
+     "amount": 4.9,
+     "vat": 22.0
+    }
+   }
+  },
+  {
+   "offer_id": 717,
+   "name": "Cenik za dobavo električne energije za gospodinjske odjemalce Osnovna oskrba",
+   "valid_from": "Mar 1, 2025 12:00:00 AM",
+   "supplier": "Energija plus d.o.o.",
+   "method": "DVOTARIFNO",
+   "fixed_price": false,
+   "total": 630.68,
+   "items": {
+    "PRISPEVEK_OVE_SPTE": {
+     "amount": 43.43,
+     "vat": 22.0
+    },
+    "PRISPEVEK_ENRG_UC": {
+     "amount": 2.56,
+     "vat": 22.0
+    },
+    "OMREZNINA": {
+     "amount": 191.27,
+     "vat": 22.0
+    },
+    "MOCNOSTNI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PAVSAL": {
+     "amount": 23.88,
+     "vat": 22.0
+    },
+    "ENERGIJSKI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "DRUGI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PRISPEVEK_DEL_OP_TRG": {
+     "amount": 0.42,
+     "vat": 22.0
+    },
+    "ZNESEK_EE": {
+     "amount": 364.22,
+     "vat": 22.0
+    },
+    "TROSARINA": {
+     "amount": 4.9,
+     "vat": 22.0
+    }
+   }
+  },
+  {
+   "offer_id": 3491,
+   "name": "Fiksni cenik elektrike za dom  (100% jedrska energija)",
+   "valid_from": "Oct 23, 2025 12:00:00 AM",
+   "supplier": "GEN-I, d.o.o.",
+   "method": "ENOTARIFNO",
+   "fixed_price": false,
+   "total": 630.94,
+   "items": {
+    "PRISPEVEK_OVE_SPTE": {
+     "amount": 43.43,
+     "vat": 22.0
+    },
+    "PRISPEVEK_ENRG_UC": {
+     "amount": 2.56,
+     "vat": 22.0
+    },
+    "OMREZNINA": {
+     "amount": 191.27,
+     "vat": 22.0
+    },
+    "MOCNOSTNI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PAVSAL": {
+     "amount": 23.88,
+     "vat": 22.0
+    },
+    "ENERGIJSKI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "DRUGI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PRISPEVEK_DEL_OP_TRG": {
+     "amount": 0.42,
+     "vat": 22.0
+    },
+    "ZNESEK_EE": {
+     "amount": 364.48,
+     "vat": 22.0
+    },
+    "TROSARINA": {
+     "amount": 4.9,
+     "vat": 22.0
+    }
+   }
+  },
+  {
+   "offer_id": 3491,
+   "name": "Fiksni cenik elektrike za dom  (100% jedrska energija)",
+   "valid_from": "Oct 23, 2025 12:00:00 AM",
+   "supplier": "GEN-I, d.o.o.",
+   "method": "DVOTARIFNO",
+   "fixed_price": false,
+   "total": 630.94,
+   "items": {
+    "PRISPEVEK_OVE_SPTE": {
+     "amount": 43.43,
+     "vat": 22.0
+    },
+    "PRISPEVEK_ENRG_UC": {
+     "amount": 2.56,
+     "vat": 22.0
+    },
+    "OMREZNINA": {
+     "amount": 191.27,
+     "vat": 22.0
+    },
+    "MOCNOSTNI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PAVSAL": {
+     "amount": 23.88,
+     "vat": 22.0
+    },
+    "ENERGIJSKI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "DRUGI_DODATEK": {
+     "amount": 0.0,
+     "vat": 22.0
+    },
+    "PRISPEVEK_DEL_OP_TRG": {
+     "amount": 0.42,
+     "vat": 22.0
+    },
+    "ZNESEK_EE": {
+     "amount": 364.48,
+     "vat": 22.0
+    },
+    "TROSARINA": {
+     "amount": 4.9,
+     "vat": 22.0
+    }
+   }
+  }
+ ]
+}
