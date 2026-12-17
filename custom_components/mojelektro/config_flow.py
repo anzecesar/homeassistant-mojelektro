@@ -6,7 +6,10 @@ from collections.abc import Mapping
 import logging
 from typing import Any
 
-import voluptuous as vol
+try:  # Home Assistant 2026.10 and later
+    import probatio as vol
+except ImportError:  # pragma: no cover
+    import voluptuous as vol  # type: ignore[no-redef]
 
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigFlowResult

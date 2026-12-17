@@ -1,5 +1,6 @@
+# Pins Home Assistant 2026.10.4 and the matching pytest plugins
+pytest-homeassistant-custom-component==0.13.375
 black>=22.12
 flake8>=6.0
 mypy>=0.991
 pylint>=2.15
-types-requests
