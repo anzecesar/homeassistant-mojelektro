@@ -87,10 +87,10 @@ Tests run against responses recorded from the real Moj Elektro API (`tests/fixtu
 python scripts/record_fixtures.py
 ```
 
-Meter IDs, GSRNs, names and addresses are replaced with fake ones in the recording. `.env` is ignored by git, and `scripts/check_secrets.py` (run in CI and by the tests) fails if a token or a value from `.env` would be committed. To also run it before every commit:
+Meter IDs, GSRNs, names and addresses are replaced with fake ones in the recording. `.env` is ignored by git, and `scripts/check_secrets.py` (run in CI and by the tests) fails if a token or a value from `.env` would be committed. After cloning, enable the repository's git hooks once, so the check also runs before every commit:
 
 ```bash
-ln -s ../../scripts/check_secrets.py .git/hooks/pre-commit
+git config core.hooksPath .githooks
 ```
 
 ## Report any issues

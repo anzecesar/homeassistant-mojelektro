@@ -7,8 +7,8 @@ ignored):
 - no value from the local .env (the real token and meter ID),
 - nothing that looks like a Moj Elektro token (32 hex characters).
 
-Runs in CI, in the test suite (tests/test_no_secrets.py) and as a git
-pre-commit hook: ln -s ../../scripts/check_secrets.py .git/hooks/pre-commit
+Runs in CI, in the test suite (tests/test_no_secrets.py) and as the git
+pre-commit hook in .githooks, enabled with: git config core.hooksPath .githooks
 """
 
 from __future__ import annotations
