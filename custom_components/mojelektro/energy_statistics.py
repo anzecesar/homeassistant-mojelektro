@@ -84,6 +84,8 @@ async def _async_fetch(
 ) -> dict[str, list[dict]]:
     """Fetch 15-minute readings in chunks. Returns readings per reading type.
 
+    Covers first_day up to, but not including, last_day.
+
     Stops at the first failed chunk after data was received, so no hole is
     left in the middle; the rest is fetched on the next run. A failing chunk
     before any data (e.g. older than Moj Elektro keeps) is skipped.
@@ -113,7 +115,7 @@ async def _async_fetch(
             received = received or bool(block_readings)
         if end >= last_day:
             break
-        # Next chunk starts on this chunk's last day; duplicates are dropped later
+        # endTime is not included in a range, so the next chunk starts there
         start = end
     return readings
 

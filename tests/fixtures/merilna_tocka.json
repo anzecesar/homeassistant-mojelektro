@@ -1,0 +1,163 @@
+{
+ "dobavitelj": {
+  "datumDo": "9999-12-31",
+  "datumOd": "2023-12-21",
+  "eic": "11XIGET--------D",
+  "naziv": "GEN-I D.O.O.",
+  "oznaka": 10036
+ },
+ "dogovorjeneMoci": [
+  {
+   "casovniBlok1": "0.0",
+   "casovniBlok2": "0.0",
+   "casovniBlok3": "0.0",
+   "casovniBlok4": "0.0",
+   "casovniBlok5": "0.0",
+   "datumDo": "2024-12-31T00:00:00Z",
+   "datumOd": "2024-01-01T00:00:00Z",
+   "datumVnosa": "2024-03-01",
+   "minimalnaMoc": "3.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": true,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": true
+  },
+  {
+   "casovniBlok1": "0.0",
+   "casovniBlok2": "0.0",
+   "casovniBlok3": "0.0",
+   "casovniBlok4": "0.0",
+   "casovniBlok5": "0.0",
+   "datumDo": "2025-08-25T00:00:00Z",
+   "datumOd": "2025-01-01T00:00:00Z",
+   "datumVnosa": "2024-06-21",
+   "minimalnaMoc": "3.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": true,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": true
+  },
+  {
+   "casovniBlok1": "0.0",
+   "casovniBlok2": "0.0",
+   "casovniBlok3": "0.0",
+   "casovniBlok4": "0.0",
+   "casovniBlok5": "0.0",
+   "datumDo": "2025-12-31T00:00:00Z",
+   "datumOd": "2025-08-25T00:00:00Z",
+   "datumVnosa": "2025-08-26",
+   "minimalnaMoc": "3.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": true,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": true
+  },
+  {
+   "casovniBlok1": "3.8",
+   "casovniBlok2": "3.8",
+   "casovniBlok3": "3.8",
+   "casovniBlok4": "3.8",
+   "casovniBlok5": "3.8",
+   "datumDo": "2026-12-31T00:00:00Z",
+   "datumOd": "2026-01-01T00:00:00Z",
+   "datumVnosa": "2025-06-19",
+   "minimalnaMoc": "3.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": false,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": false
+  },
+  {
+   "casovniBlok1": "0.0",
+   "casovniBlok2": "0.0",
+   "casovniBlok3": "0.0",
+   "casovniBlok4": "0.0",
+   "casovniBlok5": "0.0",
+   "datumDo": "2026-12-31T00:00:00Z",
+   "datumOd": "2026-01-01T00:00:00Z",
+   "datumVnosa": "2025-08-26",
+   "minimalnaMoc": "3.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": true,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": false
+  },
+  {
+   "casovniBlok1": "0.0",
+   "casovniBlok2": "0.0",
+   "casovniBlok3": "0.0",
+   "casovniBlok4": "0.0",
+   "casovniBlok5": "0.0",
+   "datumDo": "2026-12-31T00:00:00Z",
+   "datumOd": "2026-01-01T00:00:00Z",
+   "datumVnosa": "2025-10-17",
+   "minimalnaMoc": "2.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": true,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": true
+  },
+  {
+   "casovniBlok1": "3.1",
+   "casovniBlok2": "3.2",
+   "casovniBlok3": "7.3",
+   "casovniBlok4": "7.5",
+   "casovniBlok5": "7.5",
+   "datumDo": "2027-12-31T00:00:00Z",
+   "datumOd": "2027-01-01T00:00:00Z",
+   "datumVnosa": "2026-10-20",
+   "minimalnaMoc": "2.8",
+   "nacinDolocitve": "DISTRIBUTER",
+   "novUporabnik": false,
+   "oznakaIzracuna": "M1",
+   "prikljucnaMoc": "14.0",
+   "veljavnost": true
+  }
+ ],
+ "gsrn": "383000000000000002",
+ "idVrstaOdjema": 2,
+ "letneObratovalneUre": 0,
+ "merilnaMesta": [
+  {
+   "identifikator": {
+    "enotniIdentifikatorMerilnegaMesta": "3-12345678",
+    "gsrn": "383000000000000001"
+   },
+   "merilneTocke": [
+    {
+     "gsrn": "383000000000000002",
+     "vrsta": "OMTO"
+    }
+   ]
+  }
+ ],
+ "nacinObracuna": "DEJANSKA_PORABA",
+ "nacinOskrbe": "DOBAVITELJ",
+ "naslovnik": {
+  "davcnaSt": "12345678",
+  "naslov": "Testna ulica 1, 1000 Ljubljana",
+  "naziv": "TESTNI UPORABNIK"
+ },
+ "naziv": "TESTNI UPORABNIK",
+ "nazivVrstaOdjema": "Gospodinjstvo",
+ "obracunIzgub": false,
+ "obracunskaMoc": 7,
+ "obracunskaVezalnaShema": "OS.1A.1 - Navadni odjem",
+ "placnikAliProdajalec": {
+  "davcnaSt": "12345678",
+  "naslov": "Testna ulica 1, 1000 Ljubljana",
+  "naziv": "TESTNI UPORABNIK"
+ },
+ "souporabaPodatki": [],
+ "stPogodbeOUporabiSistema": "1000000-1",
+ "steviloTarifMerjenja": 2,
+ "tehnicnaVezalnaShema": "PS.1A",
+ "uporabniskaSkupina": "0 - Uporabniki sistema priključeni na NN izvod nazivne napetosti 400/230 V",
+ "vrsta": "OMTO"
+}

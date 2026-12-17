@@ -1,6 +1,8 @@
+import asyncio
 from datetime import datetime, timedelta, date
 import json
 import logging
+from zoneinfo import ZoneInfo
 
 import aiohttp
 
@@ -18,6 +20,29 @@ _LOGGER = logging.getLogger(__name__)
 
 API_BASE = "https://api.informatika.si/mojelektro/v1"
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=60)
+# Moj Elektro's readings and days are in Slovenian time, whatever the time
+# zone of the machine or of Home Assistant
+TIME_ZONE = ZoneInfo("Europe/Ljubljana")
+# The API allows 5 requests a second and answers HTTP 429 beyond that
+MIN_REQUEST_INTERVAL = 0.25
+RATE_LIMIT_ATTEMPTS = 3
+MAX_RATE_LIMIT_WAIT = 10
+# Registers are rounded to 0.001 kWh, so the 15-minute sum of a day is
+# compared with their difference with this tolerance (kWh)
+DAY_TOTAL_TOLERANCE = 0.005
+
+
+async def _wait(seconds: float) -> None:
+    """Wait before a request (replaced in tests, where the clock is frozen)."""
+    await asyncio.sleep(seconds)
+
+
+def _now() -> datetime:
+    return datetime.now(TIME_ZONE)
+
+
+def _parse_time(timestamp: str) -> datetime:
+    return datetime.fromisoformat(timestamp).astimezone(TIME_ZONE)
 
 
 class MojElektroApiError(Exception):
@@ -42,6 +67,20 @@ class MojElektroApi:
         self.last_data = None
         self._casovni_blok = {}
         self._casovni_blok_date = None
+        # Requests are spaced out, also between the sensors and statistics
+        self._throttle_lock = asyncio.Lock()
+        self._next_request_at = 0.0
+
+    async def _throttle(self):
+        """Wait until the next request stays within the API's rate limit."""
+        async with self._throttle_lock:
+            loop = asyncio.get_running_loop()
+            delay = self._next_request_at - loop.time()
+            if delay > 0:
+                await _wait(delay)
+            self._next_request_at = (
+                max(loop.time(), self._next_request_at) + MIN_REQUEST_INTERVAL
+            )
 
     async def _get_json(self, url):
         """GET a URL and return the decoded JSON body.
@@ -50,21 +89,40 @@ class MojElektroApi:
         MojElektroApiError for any other failure.
         """
         headers = {"accept": "application/json", "X-API-TOKEN": self.token}
+        for attempt in range(1, RATE_LIMIT_ATTEMPTS + 1):
+            await self._throttle()
+            try:
+                async with self.session.get(
+                    url, headers=headers, timeout=REQUEST_TIMEOUT
+                ) as response:
+                    if response.status == 429 and attempt < RATE_LIMIT_ATTEMPTS:
+                        retry_in = self._rate_limit_reset(response)
+                        _LOGGER.debug("Rate limited, retrying in %s s", retry_in)
+                    elif response.status in (401, 403):
+                        raise MojElektroAuthError(
+                            f"Moj Elektro rejected the token (HTTP {response.status})"
+                        )
+                    elif response.status != 200:
+                        raise MojElektroApiError(
+                            f"Moj Elektro returned HTTP {response.status}"
+                        )
+                    else:
+                        return await response.json()
+            except (aiohttp.ClientError, TimeoutError) as err:
+                raise MojElektroApiError(
+                    f"Error calling Moj Elektro: {err!r}"
+                ) from err
+            await _wait(retry_in)
+        raise MojElektroApiError("Moj Elektro rate limit exceeded")
+
+    @staticmethod
+    def _rate_limit_reset(response) -> float:
+        """Seconds until the rate limit resets, from the response headers."""
         try:
-            async with self.session.get(
-                url, headers=headers, timeout=REQUEST_TIMEOUT
-            ) as response:
-                if response.status in (401, 403):
-                    raise MojElektroAuthError(
-                        f"Moj Elektro rejected the token (HTTP {response.status})"
-                    )
-                if response.status != 200:
-                    raise MojElektroApiError(
-                        f"Moj Elektro returned HTTP {response.status}"
-                    )
-                return await response.json()
-        except (aiohttp.ClientError, TimeoutError) as err:
-            raise MojElektroApiError(f"Error calling Moj Elektro: {err!r}") from err
+            seconds = float(response.headers.get("RateLimit-Reset", 1))
+        except (TypeError, ValueError):
+            seconds = 1
+        return min(max(seconds, 0.1), MAX_RATE_LIMIT_WAIT)
 
     async def validate_token(self):
         """Check that the token and meter ID work. Raises on failure."""
@@ -112,7 +170,7 @@ class MojElektroApi:
 
     async def getCache(self):
         """Refresh the cached readings from the API unless today's are valid."""
-        if self.cache is not None and self.cache_date == datetime.today().date():
+        if self.cache is not None and self.cache_date == _now().date():
             _LOGGER.debug("Cache has today's validated data. Will use self.cache.")
             return self.cache
 
@@ -138,10 +196,26 @@ class MojElektroApi:
         self.validateData(cache)
         return cache
 
-    def get15MinOffset(self):
-        """Get 15min index."""
-        now = datetime.now()
-        return int((now.hour * 60 + now.minute) / 15)
+    def _reading_a_day_ago(self, readings):
+        """Return yesterday's reading for the current quarter hour, if any.
+
+        Matched by time of day rather than position, so days with 92 or 100
+        quarter hours (clock changes) line up too.
+        """
+        now = _now()
+        quarter_end = now.replace(
+            minute=now.minute - now.minute % 15, second=0, microsecond=0
+        ) + timedelta(minutes=15)
+        target = quarter_end.date() - timedelta(days=1)
+        wanted = (target, quarter_end.hour, quarter_end.minute)
+        for reading in readings:
+            try:
+                end = _parse_time(reading["timestamp"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if (end.date(), end.hour, end.minute) == wanted:
+                return reading
+        return None
 
     def find_tag(self, tag_to_find, data_list, search):
         """Hulahop."""
@@ -184,7 +258,7 @@ class MojElektroApi:
                 # construct Url params:
                 params = params + "&option=ReadingType%3D" + readingType
 
-        current_date = datetime.now()
+        current_date = _now()
         self.date_to = current_date.strftime("%Y-%m-%d")
         if rType == "15min":
             self.date_from = (current_date - timedelta(days=1)).strftime("%Y-%m-%d")
@@ -220,21 +294,24 @@ class MojElektroApi:
                 continue
 
             if sensor.split("_")[0] == "15min":
-                offset = self.get15MinOffset()
-                if offset < len(readings):
-                    value = readings[offset]["value"]
+                reading = self._reading_a_day_ago(readings)
+                if reading is not None:
+                    value = reading["value"]
                     sensor_output[sensor] = str(round(float(value), self.decimal))
 
             elif len(readings) >= 2:
                 # calculate monthly energy
                 valuemonth = float(readings[-1]["value"]) - float(readings[0]["value"])
-
-                # calculate daily energy
-                value = float(readings[-1]["value"]) - float(readings[-2]["value"])
-
-                sensor_output[sensor] = str(round(value, self.decimal))
                 sensorMontly = sensor.replace("daily", "monthly")
                 sensor_output[sensorMontly] = str(round(valuemonth, self.decimal))
+
+                # Daily energy, only from two consecutive days' registers: when
+                # Moj Elektro skipped a day, the difference spans two days
+                last = _parse_time(readings[-1]["timestamp"]).date()
+                previous = _parse_time(readings[-2]["timestamp"]).date()
+                if last - previous == timedelta(days=1):
+                    value = float(readings[-1]["value"]) - float(readings[-2]["value"])
+                    sensor_output[sensor] = str(round(value, self.decimal))
 
         return sensor_output
 
@@ -252,7 +329,7 @@ class MojElektroApi:
             _LOGGER.debug("Could not validate Mojelektro data: %r", err)
 
         if self.cacheOK:
-            self.cache_date = datetime.today().date()
+            self.cache_date = _now().date()
             _LOGGER.debug(
                 "cache_date updated to today. Data seems correct. Updating sensors..."
             )
@@ -261,39 +338,45 @@ class MojElektroApi:
         if not cache.get("15") or not cache.get("meter"):
             return False
 
-        cur_date = (datetime.now() - timedelta(days=1)).strftime("%Y-%m-%d")
+        today = _now().date()
+        yesterday = today - timedelta(days=1)
 
         index = self.find_tag(READING_TYPE_15MIN_IMPORT, cache["15"], 4)
         if index < 0:
             _LOGGER.debug("15-minute A+ readings not found.")
             return False
+        # Yesterday's quarter hours: 96, or 92/100 when the clocks change
         readings_15 = cache["15"][index]["intervalReadings"]
-        match_date = datetime.strptime(
-            readings_15[0]["timestamp"], "%Y-%m-%dT%H:%M:%S%z"
-        ).strftime("%Y-%m-%d")
-        sum_15min_part = sum(float(item["value"]) for item in readings_15[10:96])
-        sum_15min = round(
-            sum(float(item["value"]) for item in readings_15[0:96]), self.decimal
-        )
+        match_date = (
+            _parse_time(readings_15[0]["timestamp"]) - timedelta(minutes=15)
+        ).date()
+        sum_15min_part = sum(float(item["value"]) for item in readings_15[10:])
+        sum_15min = round(sum(float(item["value"]) for item in readings_15), 6)
 
         index = self.find_tag(READING_TYPE_DAILY_IMPORT, cache["meter"], 4)
         if index < 0:
             _LOGGER.debug("Daily A+ readings not found.")
             return False
         readings_daily = cache["meter"][index]["intervalReadings"]
+        register_days = [
+            _parse_time(reading["timestamp"]).date() for reading in readings_daily[-2:]
+        ]
+        if register_days != [yesterday, today]:
+            _LOGGER.debug("Daily registers for %s and %s missing.", yesterday, today)
+            return False
         sum_et = round(
             float(readings_daily[-1]["value"]) - float(readings_daily[-2]["value"]),
-            self.decimal,
+            6,
         )
 
-        if cur_date != match_date:
+        if yesterday != match_date:
             _LOGGER.debug(
                 "Dates do not match: %s and %s. Possible Mojelektro fault.",
-                cur_date,
+                yesterday,
                 match_date,
             )
             return False
-        if sum_15min != sum_et or sum_15min_part <= 0:
+        if abs(sum_15min - sum_et) > DAY_TOTAL_TOLERANCE or sum_15min_part <= 0:
             _LOGGER.debug(
                 "15min and daily meter data does not match: %s (15min) vs %s "
                 "(daily). Possible Mojelektro fault.",
@@ -315,7 +398,7 @@ class MojElektroApi:
         Uses the 'dogovorjene moči' entry that is valid today, from the
         metering point whose 'vrsta' is 'OMTO'.
         """
-        today = datetime.today().date()
+        today = _now().date()
         if self._casovni_blok_date == today:
             return self._casovni_blok
 
@@ -348,26 +431,37 @@ class MojElektroApi:
         return None
 
     def _extract_casovni_bloki(self, dogovorjene_moci):
-        """Extract 'casovni bloki' from 'dogovorjene moci'."""
-        current_date = datetime.now()
+        """Extract 'casovni bloki' from 'dogovorjene moci'.
 
+        Moj Elektro lists several entries per period, some no longer valid,
+        and ends a year's entries at 00:00 UTC of its last day (e.g.
+        2026-12-31T00:00:00Z), so days are compared rather than moments. When
+        more than one valid entry covers today, the latest entered one wins.
+        """
+        today = _now().date()
+
+        current = None
         for moca in dogovorjene_moci:
-            # Parse and convert the datetimes to naive datetimes
-            datum_od = datetime.strptime(
-                moca.get("datumOd"), "%Y-%m-%dT%H:%M:%S%z"
-            ).replace(tzinfo=None)
-            datum_do = datetime.strptime(
-                moca.get("datumDo"), "%Y-%m-%dT%H:%M:%S%z"
-            ).replace(tzinfo=None)
+            if not moca.get("veljavnost"):
+                continue
+            try:
+                datum_od = _parse_time(moca["datumOd"]).date()
+                datum_do = _parse_time(moca["datumDo"]).date()
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not datum_od <= today <= datum_do:
+                continue
+            if current is None or str(moca.get("datumVnosa", "")) >= str(
+                current.get("datumVnosa", "")
+            ):
+                current = moca
 
-            # Check the current date is within the validity period
-            if moca.get("veljavnost") and datum_od <= current_date <= datum_do:
-                return {
-                    f"casovni_blok_{i}": moca.get(f"casovniBlok{i}", "N/A")
-                    for i in range(1, 6)
-                }
-
-        return {}
+        if current is None:
+            return {}
+        return {
+            f"casovni_blok_{i}": current.get(f"casovniBlok{i}", "N/A")
+            for i in range(1, 6)
+        }
 
     # Calculate consumption by block
     def consumption_by_block(self, data, blocks):

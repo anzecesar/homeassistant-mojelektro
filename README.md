@@ -79,6 +79,20 @@ https://github.com/frlequ/network-tariff-card
     - [ ] Slovenian
 
 
+## Development
+
+Tests run against responses recorded from the real Moj Elektro API (`tests/fixtures`), served by a fake API in `tests/conftest.py` that follows the real one's rules (date ranges, 35-day limit, rate limit). To record fresh responses, copy `.env.example` to `.env`, fill in your token and meter ID, and run:
+
+```bash
+python scripts/record_fixtures.py
+```
+
+Meter IDs, GSRNs, names and addresses are replaced with fake ones in the recording. `.env` is ignored by git, and `scripts/check_secrets.py` (run in CI and by the tests) fails if a token or a value from `.env` would be committed. To also run it before every commit:
+
+```bash
+ln -s ../../scripts/check_secrets.py .git/hooks/pre-commit
+```
+
 ## Report any issues
 
 Thanks and consider giving me a 🌟 star

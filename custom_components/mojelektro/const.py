@@ -15,8 +15,9 @@ SENSOR_UPDATE_MINUTES = 15
 STATISTICS_UPDATE_HOURS = 1
 # How far back the first statistics import reaches
 STATISTICS_BACKFILL_DAYS = 60
-# Days fetched per API request while importing statistics
-STATISTICS_CHUNK_DAYS = 7
+# Days fetched per API request while importing statistics: Moj Elektro
+# refuses ranges where start and end are more than 35 days apart
+STATISTICS_CHUNK_DAYS = 35
 # A missing hour older than this is skipped instead of waited for
 STATISTICS_GAP_GRACE_DAYS = 3
 

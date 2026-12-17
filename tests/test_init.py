@@ -11,22 +11,28 @@ from pytest_homeassistant_custom_component.common import (
     async_fire_time_changed,
 )
 
-from custom_components.mojelektro.const import DOMAIN
+from custom_components.mojelektro.const import DOMAIN, READING_TYPE_DAILY_IMPORT
 
-from .conftest import METER_ID, NOW, FakeMojElektro
+from .conftest import METER_ID, NOW, TODAY, FakeMojElektro
+from .test_api import EXPORT, MONTHLY_INPUT, kwh
 
 
 async def test_setup_creates_sensors(
-    hass: HomeAssistant, setup_integration: MockConfigEntry
+    hass: HomeAssistant, fake_api: FakeMojElektro, setup_integration: MockConfigEntry
 ) -> None:
     assert setup_integration.state is ConfigEntryState.LOADED
 
     state = hass.states.get("sensor.moj_elektro_monthly_input")
-    assert state.state == "384.0"
+    assert state.state == MONTHLY_INPUT
     assert state.attributes["unit_of_measurement"] == "kWh"
     assert state.attributes["state_class"] == "total_increasing"
-    assert hass.states.get("sensor.moj_elektro_daily_output").state == "9.6"
-    assert hass.states.get("sensor.moj_elektro_casovni_blok_1").state == "7.0"
+    daily_output = fake_api.register_value(EXPORT, TODAY) - fake_api.register_value(
+        EXPORT, TODAY - timedelta(days=1)
+    )
+    assert hass.states.get("sensor.moj_elektro_daily_output").state == kwh(
+        daily_output
+    )
+    assert hass.states.get("sensor.moj_elektro_casovni_blok_1").state == "0.0"
     assert hass.states.get("sensor.moj_elektro_casovni_blok_1").attributes[
         "unit_of_measurement"
     ] == "kW"
@@ -75,7 +81,7 @@ async def test_setup_while_api_down_is_retried(
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
     assert config_entry.state is ConfigEntryState.LOADED
-    assert hass.states.get("sensor.moj_elektro_monthly_input").state == "384.0"
+    assert hass.states.get("sensor.moj_elektro_monthly_input").state == MONTHLY_INPUT
 
 
 async def test_token_expiring_later(
@@ -112,8 +118,11 @@ async def test_outage_marks_sensors_unavailable_then_recovers(
     freezer.tick(timedelta(minutes=15))
     async_fire_time_changed(hass)
     await hass.async_block_till_done(wait_background_tasks=True)
-    # Dec 1 to Dec 18 registers: 17 days of 24 kWh
-    assert hass.states.get("sensor.moj_elektro_monthly_input").state == "408.0"
+    # The Dec 18 register now counts one more day
+    monthly = fake_api.register_value(
+        READING_TYPE_DAILY_IMPORT, TODAY + timedelta(days=1)
+    ) - fake_api.register_value(READING_TYPE_DAILY_IMPORT, TODAY.replace(day=1))
+    assert hass.states.get("sensor.moj_elektro_monthly_input").state == kwh(monthly)
 
 
 async def test_unload(hass: HomeAssistant, setup_integration: MockConfigEntry) -> None:

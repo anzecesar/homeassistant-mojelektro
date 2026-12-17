@@ -1,0 +1,185 @@
+{
+ "recorded_on": "2026-12-17",
+ "meter_id": "3-12345678",
+ "responses": [
+  {
+   "file": "merilno_mesto.json",
+   "path": "merilno-mesto/3-12345678",
+   "query": [],
+   "status": 200
+  },
+  {
+   "file": "merilna_tocka.json",
+   "path": "merilna-tocka/383000000000000002",
+   "query": [],
+   "status": 200
+  },
+  {
+   "file": "meter_readings_15min_2026-10-08_2026-11-12.json",
+   "path": "meter-readings",
+   "query": [
+    [
+     "usagePoint",
+     "3-12345678"
+    ],
+    [
+     "startTime",
+     "2026-10-08"
+    ],
+    [
+     "endTime",
+     "2026-11-12"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.2.4.19.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ]
+   ],
+   "status": 200
+  },
+  {
+   "file": "meter_readings_15min_2026-11-12_2026-12-17.json",
+   "path": "meter-readings",
+   "query": [
+    [
+     "usagePoint",
+     "3-12345678"
+    ],
+    [
+     "startTime",
+     "2026-11-12"
+    ],
+    [
+     "endTime",
+     "2026-12-17"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.2.4.19.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ]
+   ],
+   "status": 200
+  },
+  {
+   "file": "meter_readings_daily_2026-10-08_2026-11-11.json",
+   "path": "meter-readings",
+   "query": [
+    [
+     "usagePoint",
+     "3-12345678"
+    ],
+    [
+     "startTime",
+     "2026-10-08"
+    ],
+    [
+     "endTime",
+     "2026-11-11"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.1.2.12.0.0.0.0.1.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.1.2.12.0.0.0.0.2.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.19.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.19.2.12.0.0.0.0.1.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.19.2.12.0.0.0.0.2.0.0.0.3.72.0"
+    ]
+   ],
+   "status": 200
+  },
+  {
+   "file": "meter_readings_daily_2026-11-12_2026-12-17.json",
+   "path": "meter-readings",
+   "query": [
+    [
+     "usagePoint",
+     "3-12345678"
+    ],
+    [
+     "startTime",
+     "2026-11-12"
+    ],
+    [
+     "endTime",
+     "2026-12-17"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.1.2.12.0.0.0.0.1.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.1.2.12.0.0.0.0.2.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.19.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.19.2.12.0.0.0.0.1.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.4.1.19.2.12.0.0.0.0.2.0.0.0.3.72.0"
+    ]
+   ],
+   "status": 200
+  },
+  {
+   "file": "error_invalid_interval.json",
+   "path": "meter-readings",
+   "query": [
+    [
+     "usagePoint",
+     "3-12345678"
+    ],
+    [
+     "startTime",
+     "2026-11-11"
+    ],
+    [
+     "endTime",
+     "2026-12-17"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.2.4.1.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ],
+    [
+     "option",
+     "ReadingType=32.0.2.4.19.2.12.0.0.0.0.0.0.0.0.3.72.0"
+    ]
+   ],
+   "status": 400
+  }
+ ]
+}

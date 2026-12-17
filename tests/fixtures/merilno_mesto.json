@@ -1,0 +1,51 @@
+{
+ "identifikator": {
+  "enotniIdentifikatorMerilnegaMesta": "3-12345678",
+  "gsrn": "383000000000000001"
+ },
+ "lastnik": {
+  "davcnaSt": "12345678",
+  "naslov": "Testna ulica 1, 1000 Ljubljana",
+  "naziv": "TESTNI UPORABNIK"
+ },
+ "merilneTocke": [
+  {
+   "gsrn": "383000000000000002",
+   "vrsta": "OMTO"
+  }
+ ],
+ "naslov": "Testna ulica 1, 1000 Ljubljana",
+ "naziv": "TESTNI UPORABNIK",
+ "pogodbeniPodatki": {
+  "daljinskoCitanje": true,
+  "idFrekvenceOdbiranja": 1,
+  "idVrsteOmejevalcaToka": 2,
+  "jakostOmejevalcaToka": 20,
+  "mesecObracuna": 11,
+  "nazivFrekvenceOdbiranja": "MESEČNO",
+  "nazivNacinaPrikljucitve": "-",
+  "nazivNapetostnegaNivoja": "Nizka napetost",
+  "obstoj15MinutneMeritve": true,
+  "oznakaNacinaPrikljucitve": 0,
+  "oznakaNapetostnegaNivoja": "NN",
+  "prikljucnaMoc": 14,
+  "stevilkaSzP": 1000000,
+  "steviloFaz": 3,
+  "vrstaOmejevalcaToka": "varovalka",
+  "vrstaPrikljucka": "Trifazni priključek"
+ },
+ "tehnicniPodatki": {
+  "datumVeljavnostiZiga": "2030-12-31",
+  "letoIzdelave": 2022,
+  "statisticnaPopulacija": "EL_2025-12-11-AM550-TD1 PLC-2022-9",
+  "tipStevca": "AM550-TD1 PLC",
+  "tovarniskaStevilkaMkn": "10000000",
+  "velikostPopulacije": 5300
+ },
+ "tockaPrikljucitve": {
+  "nn": "NN TEST",
+  "rtp": "RTP TEST",
+  "sn": "SN TEST",
+  "tp": "TP TEST"
+ }
+}

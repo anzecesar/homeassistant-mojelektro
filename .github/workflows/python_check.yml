@@ -22,6 +22,9 @@ jobs:
         python -m pip install --upgrade pip
         python -m pip install -r requirements_dev.txt
 
+    - name: Check that no secrets are committed
+      run: python scripts/check_secrets.py
+
     - name: Lint with flake8
       run: |
         # stop the build if there are Python syntax errors or undefined names
